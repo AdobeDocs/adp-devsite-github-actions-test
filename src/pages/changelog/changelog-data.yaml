@@ -12,7 +12,7 @@ modules:
   export: Export & publish
   core: SDK core & config
 
-rssfeed : "/changelog/feed_new.xml"
+rssfeed : "/changelog/feed_new1.xml"
 
 releases:
 
@@ -29,7 +29,7 @@ releases:
           list3
           list4
           
-  - version: 4.57.22
+  - version: 4.57.25
     date: 2026-10-08
     kind: sdk
     changes:
