@@ -2,11 +2,11 @@
 name: Build YAML RSS Feeds
 # Builds an RSS feed for every changed YAML changelog under src/pages, i.e. files named
 # changelog*.yml / changelog*.yaml (e.g. src/pages/guides/changelog/changelog-data.yaml).
-# changelog-settings.yaml is not a changelog itself: when it changes, the changelogs in its folder are rebuilt.
-# Each feed is written where the changelog's `rssfeed` key points (see generate-rss-from-yaml.js),
-# falling back to src/pages/feed.xml, and all feeds are committed in a single commit.
+# Only changelogs with a top-level rssfeed key get a feed; changelog-settings.yml / .yaml is settings, not content, and is ignored.
+# Each feed is written where the changelog's `rssfeed` key points (see generate-rss-from-yaml.js)
+# and all feeds are committed in a single commit.
 on:
-  # Any push to main that changes a changelog*.yml / changelog*.yaml file in any folder under src/pages.
+  # Any push to main that changes a changelog*.yml / changelog*.yaml content file (not changelog-settings) under src/pages.
   # The "Find changed YAML changelogs" step then works out exactly which files changed.
   push:
     branches: [main]
@@ -15,6 +15,11 @@ on:
       - 'src/pages/changelog*.yaml'
       - 'src/pages/**/changelog*.yml'
       - 'src/pages/**/changelog*.yaml'
+      # Settings only, not changelog content
+      - '!src/pages/changelog-settings.yml'
+      - '!src/pages/changelog-settings.yaml'
+      - '!src/pages/**/changelog-settings.yml'
+      - '!src/pages/**/changelog-settings.yaml'
   workflow_dispatch:
     inputs:
       buildAll:
@@ -52,31 +57,32 @@ jobs:
           BUILD_ALL: ${{ inputs.buildAll }}
           CHANGELOG_LIST_FILE: ${{ runner.temp }}/yaml-changelogs.txt
         run: |
-          # changelog*.yml / changelog*.yaml anywhere under src/pages
+          # Content changelogs only: changelog*.yml / changelog*.yaml anywhere under src/pages.
+          # changelog-settings.yml / .yaml only holds page settings, so it never builds a feed.
           name_re='(^|/)changelog[^/]*\.ya?ml$'
           settings_re='(^|/)changelog-settings\.ya?ml$'
+          # A top-level, non-empty rssfeed key, e.g. rssfeed: "/changelog/feed.xml"
+          rssfeed_re="^rssfeed[[:space:]]*:[[:space:]]*(\"[^\"]+\"|'[^']+'|[^\"'[:space:]#])"
 
-          all_changelogs() {
-            git ls-files -- 'src/pages' | grep -iE "$name_re" | grep -viE "$settings_re" || true
-          }
-
-          # Rebuild everything on a full build or without a usable base SHA (first run, force push, new branch)
+          # Look at every file on a full build or without a usable base SHA (first run, force push, new branch)
           if [ "$BUILD_ALL" = "true" ] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            all_changelogs > "$CHANGELOG_LIST_FILE"
+            candidates=$(git ls-files -- 'src/pages')
           else
             # Added, modified and renamed files only: a deleted changelog has nothing to build
-            changed=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- 'src/pages' | grep -iE "$name_re" || true)
-            {
-              printf '%s\n' "$changed" | grep -viE "$settings_re" || true
-              # A changed settings file rebuilds the changelogs next to it
-              printf '%s\n' "$changed" | grep -iE "$settings_re" | while IFS= read -r settings; do
-                dir=$(dirname "$settings")
-                all_changelogs | while IFS= read -r file; do
-                  [ "$(dirname "$file")" = "$dir" ] && echo "$file"
-                done
-              done
-            } | grep -v '^$' | sort -u > "$CHANGELOG_LIST_FILE"
+            candidates=$(git diff --name-only --diff-filter=d "$BASE_SHA" HEAD -- 'src/pages')
           fi
+
+          : > "$CHANGELOG_LIST_FILE"
+          changelogs=$(printf '%s\n' "$candidates" | { grep -iE "$name_re" || true; } | { grep -viE "$settings_re" || true; })
+          while IFS= read -r file; do
+            [ -n "$file" ] && [ -f "$file" ] || continue
+            # Only changelogs that say where their feed goes get one
+            if grep -qE "$rssfeed_re" "$file"; then
+              echo "$file" >> "$CHANGELOG_LIST_FILE"
+            else
+              echo "Skipping $file - no rssfeed key"
+            fi
+          done <<< "$changelogs"
 
           count=$(grep -c . "$CHANGELOG_LIST_FILE" || true)
           echo "YAML changelogs to build - $count"
