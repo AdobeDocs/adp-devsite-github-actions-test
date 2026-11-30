@@ -6,7 +6,23 @@
     <atom:link href="https://raw.githubusercontent.com/AdobeDocs/adp-devsite-github-actions-test/refs/heads/main/src/pages/changelog/feed_new1.xml" rel="self" type="application/rss+xml" />
     <description>Release notes and changelog updates.</description>
     <language>en-us</language>
-    <lastBuildDate>Wed, 21 Oct 2026 00:00:00 GMT</lastBuildDate>
+    <lastBuildDate>Sun, 22 Nov 2026 00:00:00 GMT</lastBuildDate>
+    <item>
+      <title>v4.58.19</title>
+      <link>https://developer.adobe.com/github-actions-test/changelog/#v45819-2026-11-22</link>
+      <guid isPermaLink="false">4.58.19-2026-11-22</guid>
+      <pubDate>Sun, 22 Nov 2026 00:00:00 GMT</pubDate>
+      <description><![CDATA[<h3>Added</h3>
+<ul>
+<li><a href="https://developer.adobe.com/github-actions-test/../v4/sdk/src/workflows/3p/module-workflow/classes/module-workflow/#createguideddesign"><code>module.createGuidedDesign</code></a> module that launches a guided design creation flow in EDE. <em>(Embedded Design Editor)</em>
+<ul>
+<li>list1</li>
+<li>list2</li>
+<li>list3</li>
+<li>list4</li>
+</ul></li>
+</ul>]]></description>
+    </item>
     <item>
       <title>v4.58.18</title>
       <link>https://developer.adobe.com/github-actions-test/changelog/#v45818-2026-10-21</link>
