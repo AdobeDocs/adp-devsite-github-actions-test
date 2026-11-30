@@ -12,8 +12,6 @@ modules:
   export: Export & publish
   core: SDK core & config
 
-rssfeed : "/changelog/feed_new1.xml"
-
 releases:
 
   - version: 4.58.18
