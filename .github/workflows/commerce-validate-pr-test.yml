@@ -1,0 +1,120 @@
+---
+# DEVSITE-2779 test only: copy of commerce-contributor's validate-pr.yml.
+# toc and markdown-lint are stubbed because this repo doesn't have those npm scripts;
+# create .test-fail-toc to make toc fail. Don't merge.
+# Reusable workflow called by PR-triggered workflows (pr-validate.yml).
+# Runs content validation jobs only when src/pages/ files are changed,
+# then reports a single status via the validate-pr gate job.
+#
+# Jobs:
+#   check-files   — detects whether src/pages/ changed; gates all other jobs
+#   toc           — validates table-of-contents config (npm run test:config)
+#   markdown-lint — lints Markdown files (npm run lint:md)
+#   adp-lint      — runs adp-devsite-utils remark linter via adp-devsite-workflow
+#   validate-pr   — required status check; passes when jobs above succeed or
+#                   are skipped (no src/pages/ changes)
+name: Validate pull request
+on:
+  workflow_call:
+    inputs:
+      base_ref:
+        description: 'Base branch reference'
+        required: true
+        type: string
+      pr_number:
+        description: 'Pull request number (used to associate the linter report artifact with the PR)'
+        required: false
+        type: number
+        default: 0
+
+jobs:
+  # Detects whether any src/pages/ files changed between HEAD and the base
+  # branch. Sets run_validation output used to skip downstream jobs when
+  # only non-content files (config, scripts, etc.) were modified.
+  check-files:
+    runs-on: ubuntu-latest
+    outputs:
+      run_validation: ${{ steps.filter.outputs.run_validation }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Check for src/pages changes
+        id: filter
+        run: |
+          git fetch origin ${{ inputs.base_ref }}
+          CHANGED_FILES=$(git diff --name-only origin/${{ inputs.base_ref }}..HEAD)
+          if echo "$CHANGED_FILES" | grep -q "^src/pages/"; then
+            echo "run_validation=true" >> $GITHUB_OUTPUT
+            echo "✅ Changes detected in src/pages/"
+          else
+            echo "run_validation=false" >> $GITHUB_OUTPUT
+            echo "⏭️ No changes in src/pages/, skipping validation"
+          fi
+
+  # Validates the table-of-contents configuration so nav entries stay
+  # consistent with the pages that exist in src/pages/.
+  toc:
+    needs: check-files
+    if: needs.check-files.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Run TOC validation (stub)
+        run: test ! -f .test-fail-toc
+
+  # Lints Markdown files for style and formatting issues.
+  # Runs after toc so a broken config doesn't flood the log with lint noise.
+  markdown-lint:
+    needs: [check-files, toc]
+    if: needs.check-files.outputs.run_validation == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Markdown lint (stub)
+        run: echo "markdown-lint stub passed"
+
+  # Runs adp-devsite-utils remark linter via the centralized lint workflow.
+  # lint-v3.yml detects src/pages/ changes internally via base_ref, so no
+  # conditional needed here — it handles the skip sentinel on its own.
+  # Runs after toc and markdown-lint.
+  adp-lint:
+    needs: [check-files, toc, markdown-lint]
+    uses: AdobeDocs/adp-devsite-workflow/.github/workflows/lint-v3.yml@main
+    with:
+      base_ref: ${{ inputs.base_ref }}
+      pr_number: ${{ inputs.pr_number }}
+
+  # Single required status check for branch protection rules.
+  # Always runs so GitHub never sees a missing/skipped check on PRs that
+  # touch only non-content files.
+  validate-pr:
+    runs-on: ubuntu-latest
+    needs: [check-files, toc, markdown-lint, adp-lint]
+    if: always()
+    steps:
+      - name: Check validation results
+        run: |
+          # If no src/pages files changed, pass automatically
+          if [[ "${{ needs.check-files.outputs.run_validation }}" == "false" ]]; then
+            echo "✅ No src/pages/ files changed - validation skipped"
+            exit 0
+          fi
+
+          # If src/pages files changed, check that all validation jobs succeeded
+          if [[ "${{ needs.toc.result }}" == "success" ]] && \
+             [[ "${{ needs.markdown-lint.result }}" == "success" ]] && \
+             [[ "${{ needs.adp-lint.result }}" == "success" ]]; then
+            echo "✅ All validation checks passed"
+            exit 0
+          else
+            echo "❌ One or more validation checks failed"
+            echo "TOC: ${{ needs.toc.result }}"
+            echo "Markdown Lint: ${{ needs.markdown-lint.result }}"
+            echo "Lint: ${{ needs.adp-lint.result }}"
+            exit 1
+          fi
