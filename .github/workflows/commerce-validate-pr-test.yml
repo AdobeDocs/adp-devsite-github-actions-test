@@ -84,6 +84,7 @@ jobs:
   # Runs after toc and markdown-lint.
   adp-lint:
     needs: [check-files, toc, markdown-lint]
+    if: ${{ !cancelled() && needs.check-files.result == 'success' && needs.toc.result != 'failure' && needs.markdown-lint.result != 'failure' }}
     uses: AdobeDocs/adp-devsite-workflow/.github/workflows/lint-v3.yml@main
     with:
       base_ref: ${{ inputs.base_ref }}
