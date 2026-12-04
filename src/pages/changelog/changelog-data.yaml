@@ -12,9 +12,22 @@ modules:
   export: Export & publish
   core: SDK core & config
 
-rssfeed : "/changelog/feed_new1.xml"
+rssfeed : "/changelog/feed_new_auto_generated.xml"
 
 releases:
+
+  - version: 4.58.20
+    date: 2026-11-24
+    kind: sdk
+    changes:
+      - type: new
+        modules: [editimage]
+        text: "[`module.createGuidedDesign`](../../v4/sdk/src/workflows/3p/module-workflow/classes/module-workflow.md#createguideddesign) module that launches a guided design creation flow in EDE."
+        list: |
+          list1
+          list2
+          list3
+          list4
 
   - version: 4.58.19
     date: 2026-11-22
